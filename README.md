@@ -164,6 +164,18 @@ data:
 
 Each call is a new picture for the tag (about 5 KB on the AP), so call it when what it shows has changed.
 
+### `openesl.led`
+
+Flashes the status LED of Bluetooth tags (Gicisky), to find a tag on a shelf or to signal something from an automation: green when a print is done, red on an error. The tag keeps its picture. `color` is one of white, red, green, blue, yellow, cyan or magenta (white looks light blue on some tags), `interval_ms` how often it flashes (100 to 10,000, default 500) and `duration_s` for how long (1 to 600 s, default 10). The AP connects to the tag on its own for it (`POST /api/tags/{mac}/led`), so each flash costs the tag a Bluetooth connection: use it for events, not every minute. Only Bluetooth tags have an LED the AP can flash; an 802.15.4 tag gets the AP's answer that it has none. Needs openESL AP firmware 1.0.1 or newer; an older AP gets a message that says so. The wiki has [an automation for a 3D printer](https://github.com/mathiasbk/openesl-homeassistant/wiki/Flash-LED).
+
+```yaml
+action: openesl.led
+data:
+  device_id: 4f0c6a...
+  color: green
+  duration_s: 30
+```
+
 ### `openesl.refresh`
 
 Reads the tags now instead of at the next minute.

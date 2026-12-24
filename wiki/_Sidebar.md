@@ -12,3 +12,4 @@
 - [Weather](Weather)
 - [Room climate](Room-climate)
 - [Low battery alerts](Low-battery-alerts)
+- [Flash a tag's LED](Flash-LED)

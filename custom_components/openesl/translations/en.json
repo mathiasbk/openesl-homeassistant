@@ -161,6 +161,18 @@
         "config_entry_id": { "name": "Access point", "description": "With more than one AP: the one a MAC it does not list yet goes to." }
       }
     },
+    "led": {
+      "name": "Flash LED",
+      "description": "Flashes the status LED of Bluetooth tags (Gicisky), to find a tag on a shelf or to signal something. The tag keeps its picture. Only Bluetooth tags have an LED the AP can flash. Needs openESL AP firmware 1.0.1 or newer.",
+      "fields": {
+        "device_id": { "name": "Tags", "description": "The tags whose LED flashes." },
+        "mac": { "name": "MAC", "description": "Tags by their 16-digit MAC instead." },
+        "color": { "name": "Color", "description": "The LED's colour. Default: white (looks light blue on some tags)." },
+        "interval_ms": { "name": "Interval", "description": "How often it flashes, in milliseconds. Default: 500." },
+        "duration_s": { "name": "Duration", "description": "How long it flashes, in seconds. Default: 10." },
+        "config_entry_id": { "name": "Access point", "description": "With more than one AP: the one a MAC it does not list yet goes to." }
+      }
+    },
     "refresh": {
       "name": "Refresh",
       "description": "Reads the tags from the AP now instead of at the next minute.",
@@ -185,6 +197,21 @@
     "draw_too_big": { "message": "The design has {tokens} JSON values, more than the access point reads in one request ({max}). Make it smaller, or upload it as a layout file and send the fields with openesl.send." },
     "cannot_connect": { "message": "No answer from the access point: {error}" },
     "path_not_allowed": { "message": "Home Assistant may not read {path}: add its folder to allowlist_external_dirs." },
-    "cannot_read": { "message": "Could not read {path}: {error}" }
+    "cannot_read": { "message": "Could not read {path}: {error}" },
+    "led_unsupported": { "message": "The access point {ap} cannot flash a tag's LED: that needs openESL AP firmware 1.0.1 or newer." },
+    "led_unsupported_partly": { "message": "The access point {ap} cannot flash a tag's LED: that needs openESL AP firmware 1.0.1 or newer. The first {done} tags got it before that." }
+  },
+  "selector": {
+    "led_color": {
+      "options": {
+        "white": "White",
+        "red": "Red",
+        "green": "Green",
+        "blue": "Blue",
+        "yellow": "Yellow",
+        "cyan": "Cyan",
+        "magenta": "Magenta"
+      }
+    }
   }
 }

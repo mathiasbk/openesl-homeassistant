@@ -909,3 +909,76 @@ async def test_draw_too_big(hass: HomeAssistant, ap, entry) -> None:
         await hass.services.async_call(DOMAIN, "draw", {"mac": MAC1, "layout": layout}, blocking=True)
     assert err.value.translation_key == "draw_too_big"
     assert not _sent(ap, "PUT", f"/api/tags/{MAC1}/draw")
+
+
+async def test_led(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued", "color": "red", "interval_ms": 250, "duration_s": 30})
+    reply = await hass.services.async_call(
+        DOMAIN,
+        "led",
+        {"mac": MAC1, "color": "red", "interval_ms": "250", "duration_s": 30},
+        blocking=True,
+        return_response=True,
+    )
+    assert reply["tags"][0]["led"] == "queued"
+    (body, _), = _sent(ap, "POST", f"/api/tags/{MAC1}/led")
+    assert body == {"color": "red", "interval_ms": 250, "duration_s": 30}
+
+
+async def test_led_defaults_and_limits(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued", "color": "white", "interval_ms": 500, "duration_s": 10})
+    await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True)
+    # Left out, the AP picks its own default
+    (body, _), = _sent(ap, "POST", f"/api/tags/{MAC1}/led")
+    assert body == {}
+    for bad in ({"color": "orange"}, {"interval_ms": 50}, {"duration_s": 601}):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "led", {"mac": MAC1, **bad}, blocking=True)
+
+
+async def test_led_busy_tried_again(hass: HomeAssistant, aioclient_mock, entry, monkeypatch) -> None:
+    aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
+    aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
+    aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
+    await _setup(hass, entry)
+    monkeypatch.setattr(services, "LED_RETRY_S", 0)
+    calls = []
+
+    async def post(method, url, data):
+        from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
+
+        calls.append(data)
+        if len(calls) == 1:
+            return AiohttpClientMockResponse(method, url, status=503, json={"error": "busy: try again"})
+        return AiohttpClientMockResponse(method, url, status=202, json={"mac": MAC1, "led": "queued"})
+
+    aioclient_mock.post(f"{URL}/api/tags/{MAC1}/led", side_effect=post)
+    reply = await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True, return_response=True)
+    assert len(calls) == 2
+    assert reply["tags"] == [{"mac": MAC1, "led": "queued"}]
+
+
+async def test_led_refused(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    # An 802.15.4 tag has no LED the AP can flash: the AP's own words
+    ap.post(f"{URL}/api/tags/{MAC1}/led", status=422, json={"error": "this tag has no LED the AP can flash (only Bluetooth tags have one)"})
+    with pytest.raises(HomeAssistantError, match="no LED"):
+        await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True)
+
+
+async def test_led_old_ap(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    # An AP before 1.0.1 reads "led" as part of the MAC
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued"})
+    ap.post(f"{URL}/api/tags/{MAC2}/led", status=400, json={"error": "mac must be 16 hex digits"})
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "led", {"mac": [MAC2]}, blocking=True)
+    assert err.value.translation_key == "led_unsupported"
+    assert "1.0.1" in str(err.value)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "led", {"mac": [MAC1, MAC2]}, blocking=True)
+    assert err.value.translation_key == "led_unsupported_partly"
+    assert err.value.translation_placeholders["done"] == "1"
