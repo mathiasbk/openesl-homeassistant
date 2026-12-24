@@ -1,6 +1,6 @@
 """The SoluM remote (SLT-RC004) as a button with three buttons: W, left and right.
 
-AP firmware after 0.11.0 hears the remote on 802.15.4 channel 11 and POSTs each press to a
+AP firmware 0.11.0 or newer hears the remote on 802.15.4 channel 11 and POSTs each press to a
 webhook (openESL docs/solum-remote.md, GET/PUT /api/remote). Here that webhook is one of
 Home Assistant's own: each press fires the event openesl_remote_button, moves the remote's
 event entity and runs its device triggers. Only an AP that answers GET /api/remote (a C6 or

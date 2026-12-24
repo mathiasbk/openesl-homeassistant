@@ -149,7 +149,7 @@ class OpenEslApi:
         )
 
     async def get_remote(self) -> dict[str, Any] | None:
-        """GET /api/remote (AP firmware after 0.11.0): the SoluM remote's settings and last
+        """GET /api/remote (AP firmware 0.11.0 or newer): the SoluM remote's settings and last
         presses. None when the AP cannot hear a remote (404: an older AP, or an S3)."""
         try:
             return await self._request("GET", "/api/remote")

@@ -6,7 +6,7 @@ A SoluM ESL remote (SLT-RC004) is a small three-button remote: **W**, **left** a
 
 ## What you need
 
-- An openESL AP whose own radio is an ESP32-C6 or C5, with openESL firmware after 0.11.0.
+- An openESL AP whose own radio is an ESP32-C6 or C5, with openESL firmware 0.11.0 or newer.
 - The openESL integration 0.7.0 or newer (0.6.0 was never released on its own).
 - The AP must hear 802.15.4 **channel 11**, the remote's channel. Either:
   - run the AP on channel 11, which costs nothing, or
