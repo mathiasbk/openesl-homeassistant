@@ -2,6 +2,45 @@
 
 Each version has its own section. When `version` in `custom_components/openesl/manifest.json` changes on `main`, the release workflow tags `v<version>` and makes the GitHub release with that section as its text, so HACS offers it. A section always says how to upgrade.
 
+## 0.7.0
+
+- **Flash LED:** the new action `openesl.led` flashes the status LED of a Bluetooth (Gicisky) tag in a colour you pick, to find it on a shelf or to signal something from an automation. The tag keeps its picture. Needs openESL AP firmware 1.0.1 or newer (mathiasbk/openESL#495); an older AP gets a message that names the firmware needed.
+
+0.5.0 and 0.6.0 were never released on their own, so 0.7.0 is the first release with them ([CHANGELOG.md](https://github.com/mathiasbk/openesl-homeassistant/blob/main/CHANGELOG.md) has their own sections):
+
+- **SoluM remote as a button** (0.6.0): a SoluM ESL remote becomes a device with a **Button** event entity and device triggers. Needs an AP whose own radio is a C6 or C5, with openESL firmware 0.11.0 or newer.
+- **Draw** (0.5.0): the action `openesl.draw` puts a one-off design on tags. Needs openESL AP firmware 0.11.0 or newer.
+- **Screen** (0.5.0): an image entity per tag that shows what the tag shows.
+- **Download diagnostics** (0.5.0), **two APs** show the AP that heard a tag last (0.5.0), and an **install button** for HACS (0.5.0).
+
+### Upgrading
+
+Update in HACS and restart Home Assistant; nothing to set up, and existing automations keep working. The tag image entities and, with a C6 or C5 AP, the remote device appear by themselves. The new actions need a newer AP: `openesl.draw` 0.11.0 or newer and `openesl.led` 1.0.1 or newer; an older AP gets a message that names the firmware needed. The SoluM remote needs AP firmware 0.11.0 or newer; an older AP simply gets no remote device. The AP must reach Home Assistant over plain HTTP (its internal URL, or its IP when the internal URL is a `.local` name) and hear channel 11 (README, SoluM remote). Order: either first, but update the AP before using an action that needs it.
+
+## 0.6.0
+
+- **SoluM remote as a button:** a SoluM ESL remote (SLT-RC004, buttons W, left and right) becomes a device **SoluM remote** under its AP, with a **Button** event entity, a **Listen on channel 11** switch and the device triggers "W pressed", "Left pressed" and "Right pressed". Each press also fires the event `openesl_remote_button`. The integration registers a webhook and gives the AP its address, so a press arrives within a fraction of a second, with nothing polling. Needs an AP whose own radio is a C6 or C5, with openESL firmware 0.11.0 or newer (`/api/remote`); other APs get no remote device.
+
+### Upgrading
+
+Update in HACS and restart Home Assistant; nothing else changes for existing setups. The remote device appears once the AP has firmware with `/api/remote`; reload the integration after updating the AP. Order: either first. The AP must reach Home Assistant over plain HTTP (its internal URL, or its IP when the internal URL is a `.local` name).
+
+## 0.5.0
+
+- **Draw:** the new action `openesl.draw` puts a design made for the moment on tags, without uploading a layout file first: one layout as in an openESL layout file, with circles, triangles, text, icons and codes, and the fields' text. The AP draws it once and keeps it as the tag's picture. Needs openESL AP firmware 0.11.0 or newer (openESL #375); an older AP gets a message that names the firmware needed (#25).
+
+- **Download diagnostics:** the AP's and each tag's device page (⋮ → **Download diagnostics**) give a file to attach to a bug report: the integration's version, the AP's firmware, health and WiFi, and for a tag its row and its content details from the AP (#17). The token, the AP's address and IP, WiFi names and the tags' field text are removed. If the AP cannot answer for the tag, the file says why instead of failing.
+
+- **Screen:** each tag has an image entity that shows what the tag shows, drawn by the AP like the dashboard's **Screen** column (#10). Put it in a picture card to see what an automation sent, without going to the tag. The image is fetched only when the tag's content or drawing changed, and only when something shows it, so the AP gets no more work between changes. It is empty before the tag has content, or when the AP cannot draw it (`content_error`). While the AP is busy or does not answer, the card keeps the last image (#23).
+
+- **Two APs:** a tag that two APs list shows the values of the AP that heard it last, and hangs under that AP, right from startup instead of after the first poll (#19).
+
+- **Install button:** the README and the wiki's Getting started have a button that opens the integration in your HACS, so there is no URL to copy (#12).
+
+### Upgrading
+
+Update in HACS and restart Home Assistant; nothing to set up, and existing automations keep working. The tag image entities appear by themselves. `openesl.draw` needs openESL AP firmware 0.11.0 or newer and the Screen image entity 0.5.0 or newer; everything else works with older APs too. Order: either first, but update the AP to 0.11.0 before using `openesl.draw`.
+
 ## 0.4.0
 
 - **Fields by name:** `fields` in `openesl.send` can be a mapping by the layout's field names (`price: "44.90"`) as well as a list in the layout's order (openESL #182). An automation then keeps showing the right text in the right place when the layout's field order changes or the tag gets another layout with the same names. A field left out is empty.

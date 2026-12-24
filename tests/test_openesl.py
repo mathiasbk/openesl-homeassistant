@@ -5,6 +5,7 @@ import json
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
+import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
@@ -98,6 +99,7 @@ async def test_zeroconf_flow(hass: HomeAssistant, aioclient_mock) -> None:
     url = "http://192.168.0.170"
     aioclient_mock.get(f"{url}/api/tags", json=TAGS)
     aioclient_mock.get(f"{url}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{url}/api/remote", status=404, json={"error": "not found"})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_zc())
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "zeroconf_confirm"
@@ -137,6 +139,7 @@ async def test_reauth(hass: HomeAssistant, aioclient_mock, entry) -> None:
     aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"], {"token": "new-token"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
@@ -149,6 +152,7 @@ async def test_reconfigure_wrong_ap(hass: HomeAssistant, aioclient_mock, entry) 
     other = "http://192.168.0.50"
     aioclient_mock.get(f"{other}/api/tags", json=TAGS)
     aioclient_mock.get(f"{other}/api/wifi", json={**WIFI, "hostname": "openesl-9999"})
+    aioclient_mock.get(f"{other}/api/remote", status=404, json={"error": "not found"})
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "192.168.0.50"})
     assert result["errors"] == {"host": "wrong_ap"}
@@ -202,6 +206,7 @@ async def test_new_tag_and_steady_last_seen(
     aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", status=404, json={"error": "not found"})
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     first = hass.states.get("sensor.tag_01234567_last_check_in").state
 
@@ -216,6 +221,7 @@ async def test_new_tag_and_steady_last_seen(
     )
     aioclient_mock.get(f"{URL}/api/health", json={**HEALTH, "problems": []})
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     # The default interval is 120 s
     freezer.tick(120)
     async_fire_time_changed(hass)
@@ -241,6 +247,7 @@ async def test_radio_lost_and_back(
                             "problems": ["radio_lost"], "lost_s": 45}],
     })
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
 
     radio = hass.states.get("binary_sensor.openesl_1a2b_radio")
@@ -259,6 +266,7 @@ async def test_radio_lost_and_back(
         **s3, "radio": {"connected": True, "via": "uart", "lost": False, "seen_s": 1, "fw": 257}}})
     aioclient_mock.get(f"{URL}/api/health", json={**HEALTH, "radio_lost": 0, "radio_problems": []})
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     freezer.tick(120)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -277,6 +285,7 @@ async def test_several_radios(
     aioclient_mock.get(f"{URL}/api/tags", json={**TAGS, "ap": {**AP, "radio": link0, "radios": [r0]}})
     aioclient_mock.get(f"{URL}/api/health", json={**HEALTH, "radio_lost": 0, "radio_problems": []})
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     assert hass.states.get("binary_sensor.openesl_1a2b_radio").attributes["id"] == "0000F0F5BDFFFE01"
     assert hass.states.get("binary_sensor.openesl_1a2b_radio_1") is None
@@ -291,6 +300,7 @@ async def test_several_radios(
         "radio_problems": [{"radio": 1, "id": r1["id"], "via": "wifi", "problems": ["radio_lost"], "lost_s": 90}],
     })
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     freezer.tick(120)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -315,6 +325,7 @@ async def test_only_changed_tags(
     aioclient_mock.get(f"{URL}/api/tags", json={**TAGS, "since": "5eed0001-1", "full": True})
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     seen2 = hass.states.get("sensor.tag_02066346_last_check_in").state
 
@@ -327,6 +338,7 @@ async def test_only_changed_tags(
     )
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     freezer.tick(120)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -350,6 +362,7 @@ async def test_only_changed_tags(
     )
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     freezer.tick(120)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -503,6 +516,43 @@ async def test_send_image(hass: HomeAssistant, ap, entry, tmp_path) -> None:
     assert any(m == "PUT" and str(u).endswith("dither=true") for m, u, _, _ in ap.mock_calls)
 
 
+async def test_draw(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    layout = {"fields": ["room"], "elements": [{"type": "ellipse", "x": 8, "y": 40, "w": 60, "h": 60, "border": 3}]}
+    ap.put(f"{URL}/api/tags/{MAC1}/draw", json={"mac": MAC1, "content_id": 7, "changed": True, "pending": True})
+    reply = await hass.services.async_call(
+        DOMAIN,
+        "draw",
+        {"mac": MAC1, "layout": layout, "icons": {"i": {"w": 8, "h": 1, "data": "/w=="}}, "fields": {"room": 2}},
+        blocking=True,
+        return_response=True,
+    )
+    assert reply["tags"][0]["content_id"] == 7
+    (body, _), = _sent(ap, "PUT", f"/api/tags/{MAC1}/draw")
+    assert body == {"layout": layout, "icons": {"i": {"w": 8, "h": 1, "data": "/w=="}}, "fields": {"room": "2"}}
+
+
+async def test_draw_refused_and_old_ap(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    layout = {"fields": ["a"], "elements": [{"type": "blob"}]}
+    ap.put(f"{URL}/api/tags/{MAC1}/draw", status=422, json={"error": "layout 0 element 0: type must be ..."})
+    with pytest.raises(HomeAssistantError, match="type must be"):
+        await hass.services.async_call(DOMAIN, "draw", {"mac": MAC1, "layout": layout}, blocking=True)
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "draw", {"mac": MAC1, "layout": {}}, blocking=True)
+
+
+async def test_draw_old_ap(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    layout = {"fields": ["a"], "elements": []}
+    # An AP before 0.11.0 reads "draw" as part of the MAC
+    ap.put(f"{URL}/api/tags/{MAC1}/draw", status=400, json={"error": "mac must be 16 hex digits"})
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "draw", {"mac": MAC1, "layout": layout}, blocking=True)
+    assert err.value.translation_key == "draw_unsupported"
+    assert "0.11.0" in str(err.value)
+
+
 async def test_send_image_not_allowed(hass: HomeAssistant, ap, entry) -> None:
     await _setup(hass, entry)
     with pytest.raises(ServiceValidationError):
@@ -534,6 +584,7 @@ def _second_ap(hass, aioclient_mock, tags, hostname="openesl-9f00"):
     aioclient_mock.get(f"{URL2}/api/tags", json=tags)
     aioclient_mock.get(f"{URL2}/api/health", json={**HEALTH, "problems": [], "with_problems": 0})
     aioclient_mock.get(f"{URL2}/api/wifi", json={**WIFI, "hostname": hostname})
+    aioclient_mock.get(f"{URL2}/api/remote", status=404, json={"error": "not found"})
     e = MockConfigEntry(domain=DOMAIN, unique_id=hostname, title=hostname,
                         data={"host": "192.168.0.171", "token": TOKEN})
     e.add_to_hass(hass)
@@ -555,9 +606,11 @@ async def test_tag_on_two_aps(hass: HomeAssistant, ap, entry, caplog, entity_reg
     ap.get(f"{URL}/api/tags", json=TAGS)
     ap.get(f"{URL}/api/health", json=HEALTH)
     ap.get(f"{URL}/api/wifi", json=WIFI)
+    ap.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     ap.get(f"{URL2}/api/tags", json={"ap": AP, "tags": [tag(MAC1, seen_s_ago=5, rssi=-41)]})
     ap.get(f"{URL2}/api/health", json={**HEALTH, "problems": [], "with_problems": 0})
     ap.get(f"{URL2}/api/wifi", json={**WIFI, "hostname": "openesl-9f00"})
+    ap.get(f"{URL2}/api/remote", status=404, json={"error": "not found"})
     await hass.services.async_call(DOMAIN, "refresh", {}, blocking=True)
     await hass.async_block_till_done()
     devices = dr.async_get(hass)
@@ -576,12 +629,37 @@ async def test_tag_on_two_aps(hass: HomeAssistant, ap, entry, caplog, entity_reg
     assert entity_registry.async_get("sensor.tag_01234567_signal").config_entry_id == entry2.entry_id
 
 
+async def test_tag_on_two_aps_second_ap_slower(hass: HomeAssistant, ap, entry) -> None:
+    """The AP that heard the tag last finishes its first poll after the other AP has
+    added the tag's entities: they still show what it says, without waiting for a poll."""
+    import asyncio
+    from unittest.mock import patch
+
+    from custom_components.openesl.coordinator import OpenEslCoordinator
+
+    first_refresh = OpenEslCoordinator.async_config_entry_first_refresh
+
+    async def slow_second(self):
+        await first_refresh(self)
+        if self.config_entry.unique_id == "openesl-9f00":
+            await asyncio.sleep(0.1)
+
+    _second_ap(hass, ap, {"ap": AP, "tags": [tag(MAC1, seen_s_ago=5, rssi=-40)]})
+    with patch.object(OpenEslCoordinator, "async_config_entry_first_refresh", slow_second):
+        await _setup(hass, entry)
+    assert hass.states.get("sensor.tag_01234567_signal").state == "-40"
+    devices = dr.async_get(hass)
+    ap2 = devices.async_get_device(identifiers={(DOMAIN, "openesl-9f00")})
+    assert devices.async_get_device(identifiers={(DOMAIN, MAC1)}).via_device_id == ap2.id
+
+
 async def test_legacy_hostname_user_flow(hass: HomeAssistant, aioclient_mock) -> None:
     """APs set up with 0.6.0 or older are all named openesl: a second one is a new entry,
     and the first keeps its address."""
     for url in (URL, URL2):
         aioclient_mock.get(f"{url}/api/tags", json=TAGS)
         aioclient_mock.get(f"{url}/api/wifi", json={**WIFI, "hostname": "openesl"})
+        aioclient_mock.get(f"{url}/api/remote", status=404, json={"error": "not found"})
     for host in (HOST, "192.168.0.171"):
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": host, "token": TOKEN})
@@ -619,6 +697,7 @@ async def test_send_refused_after_a_batch(hass: HomeAssistant, aioclient_mock, e
     aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     calls = []
 
@@ -642,6 +721,7 @@ async def test_send_fields_by_name_old_ap_after_a_batch(hass: HomeAssistant, aio
     aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     calls = []
 
@@ -667,6 +747,7 @@ async def test_device_info_follows(hass: HomeAssistant, aioclient_mock, entry, f
     aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     await _setup(hass, entry)
     assert hass.states.get("sensor.openesl_1a2b_wifi_signal").state == "-58"
 
@@ -674,6 +755,7 @@ async def test_device_info_follows(hass: HomeAssistant, aioclient_mock, entry, f
     aioclient_mock.get(f"{URL}/api/tags", json={"ap": {**AP, "fw": "0.9.0"}, "tags": [tag(MAC1, fw=900), TAGS["tags"][1]]})
     aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
     aioclient_mock.get(f"{URL}/api/wifi", json={**WIFI, "rssi": -70})
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
     freezer.tick(120)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -701,6 +783,22 @@ async def test_config_entry_diagnostics_redacts_credentials_and_wifi(hass: HomeA
     assert TOKEN not in str(diagnostics)
     assert HOST not in str(diagnostics)
     assert WIFI["ssid"] not in str(diagnostics)
+
+
+async def test_config_entry_diagnostics_redacts_address_in_title(hass: HomeAssistant, aioclient_mock) -> None:
+    """An AP added by its IP has the IP as title and unique_id: those are redacted too."""
+    from custom_components.openesl.diagnostics import async_get_config_entry_diagnostics
+
+    tags = {**TAGS, "tags": []}
+    e = _second_ap(hass, aioclient_mock, tags)
+    hass.config_entries.async_update_entry(e, title="192.168.0.171", unique_id="192.168.0.171")
+    await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    diagnostics = await async_get_config_entry_diagnostics(hass, e)
+
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["entry"]["unique_id"] == "**REDACTED**"
+    assert "192.168.0.171" not in str(diagnostics)
 
 
 async def test_device_diagnostics_redacts_tag_fields(hass: HomeAssistant, ap, entry) -> None:
@@ -790,3 +888,97 @@ def test_tag_model_names() -> None:
     assert tag_model({"model": "2.9-bwr"}) == '2.9" red tag (experimental)'
     assert tag_model({"model": None}) == "Tag"
     assert tag_model({}) == "Tag"
+
+
+async def test_draw_old_ap_partly(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    layout = {"fields": ["a"], "elements": []}
+    ap.put(f"{URL}/api/tags/{MAC1}/draw", json={"mac": MAC1, "content_id": 7, "changed": True, "pending": True})
+    ap.put(f"{URL}/api/tags/{MAC2}/draw", status=400, json={"error": "mac must be 16 hex digits"})
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "draw", {"mac": [MAC1, MAC2], "layout": layout}, blocking=True)
+    assert err.value.translation_key == "draw_unsupported_partly"
+    assert err.value.translation_placeholders["done"] == "1"
+
+
+async def test_draw_too_big(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    # more JSON values than the AP reads in one request: refused before it is sent
+    layout = {"fields": ["a"], "elements": [{"type": "rect", "x": i, "y": 0, "w": 1, "h": 1} for i in range(250)]}
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "draw", {"mac": MAC1, "layout": layout}, blocking=True)
+    assert err.value.translation_key == "draw_too_big"
+    assert not _sent(ap, "PUT", f"/api/tags/{MAC1}/draw")
+
+
+async def test_led(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued", "color": "red", "interval_ms": 250, "duration_s": 30})
+    reply = await hass.services.async_call(
+        DOMAIN,
+        "led",
+        {"mac": MAC1, "color": "red", "interval_ms": "250", "duration_s": 30},
+        blocking=True,
+        return_response=True,
+    )
+    assert reply["tags"][0]["led"] == "queued"
+    (body, _), = _sent(ap, "POST", f"/api/tags/{MAC1}/led")
+    assert body == {"color": "red", "interval_ms": 250, "duration_s": 30}
+
+
+async def test_led_defaults_and_limits(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued", "color": "white", "interval_ms": 500, "duration_s": 10})
+    await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True)
+    # Left out, the AP picks its own default
+    (body, _), = _sent(ap, "POST", f"/api/tags/{MAC1}/led")
+    assert body == {}
+    for bad in ({"color": "orange"}, {"interval_ms": 50}, {"duration_s": 601}):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "led", {"mac": MAC1, **bad}, blocking=True)
+
+
+async def test_led_busy_tried_again(hass: HomeAssistant, aioclient_mock, entry, monkeypatch) -> None:
+    aioclient_mock.get(f"{URL}/api/tags", json=TAGS)
+    aioclient_mock.get(f"{URL}/api/health", json=HEALTH)
+    aioclient_mock.get(f"{URL}/api/wifi", json=WIFI)
+    aioclient_mock.get(f"{URL}/api/remote", status=404, json={"error": "not found"})
+    await _setup(hass, entry)
+    monkeypatch.setattr(services, "LED_RETRY_S", 0)
+    calls = []
+
+    async def post(method, url, data):
+        from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
+
+        calls.append(data)
+        if len(calls) == 1:
+            return AiohttpClientMockResponse(method, url, status=503, json={"error": "busy: try again"})
+        return AiohttpClientMockResponse(method, url, status=202, json={"mac": MAC1, "led": "queued"})
+
+    aioclient_mock.post(f"{URL}/api/tags/{MAC1}/led", side_effect=post)
+    reply = await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True, return_response=True)
+    assert len(calls) == 2
+    assert reply["tags"] == [{"mac": MAC1, "led": "queued"}]
+
+
+async def test_led_refused(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    # An 802.15.4 tag has no LED the AP can flash: the AP's own words
+    ap.post(f"{URL}/api/tags/{MAC1}/led", status=422, json={"error": "this tag has no LED the AP can flash (only Bluetooth tags have one)"})
+    with pytest.raises(HomeAssistantError, match="no LED"):
+        await hass.services.async_call(DOMAIN, "led", {"mac": MAC1}, blocking=True)
+
+
+async def test_led_old_ap(hass: HomeAssistant, ap, entry) -> None:
+    await _setup(hass, entry)
+    # An AP before 1.0.1 reads "led" as part of the MAC
+    ap.post(f"{URL}/api/tags/{MAC1}/led", json={"mac": MAC1, "led": "queued"})
+    ap.post(f"{URL}/api/tags/{MAC2}/led", status=400, json={"error": "mac must be 16 hex digits"})
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "led", {"mac": [MAC2]}, blocking=True)
+    assert err.value.translation_key == "led_unsupported"
+    assert "1.0.1" in str(err.value)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(DOMAIN, "led", {"mac": [MAC1, MAC2]}, blocking=True)
+    assert err.value.translation_key == "led_unsupported_partly"
+    assert err.value.translation_placeholders["done"] == "1"

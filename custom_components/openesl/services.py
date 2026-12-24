@@ -1,7 +1,9 @@
-"""Actions: openesl.send (layout + fields), openesl.send_image (a PNG), openesl.refresh."""
+"""Actions: openesl.send (layout + fields), openesl.send_image (a PNG), openesl.draw,
+openesl.led (flash a Bluetooth tag's LED), openesl.refresh."""
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 from datetime import datetime
 import json
@@ -29,9 +31,13 @@ from homeassistant.util import dt as dt_util
 from .api import OpenEslApiError, OpenEslAuthError, OpenEslError
 from .const import (
     ATTR_AT,
+    ATTR_COLOR,
     ATTR_DITHER,
+    ATTR_DURATION_S,
     ATTR_FIELDS,
     ATTR_FRAME,
+    ATTR_ICONS,
+    ATTR_INTERVAL_MS,
     ATTR_LAYOUT,
     ATTR_MAC,
     ATTR_PATH,
@@ -39,7 +45,13 @@ from .const import (
     BATCH_MAX,
     BODY_MAX_BYTES,
     BODY_MAX_TOKENS,
+    DRAW_MAX_TOKENS,
     DOMAIN,
+    LED_COLORS,
+    LED_DURATION_S,
+    LED_INTERVAL_MS,
+    SERVICE_DRAW,
+    SERVICE_LED,
     SERVICE_REFRESH,
     SERVICE_SEND,
     SERVICE_SEND_IMAGE,
@@ -71,6 +83,12 @@ FIELDS = vol.Any(
 
 # What an AP with 0.9.2 or older says to fields as a mapping
 OLD_AP_FIELDS = "fields must be an array of strings"
+# What an AP older than 0.11.0 says to PUT /api/tags/{mac}/draw: it reads "draw" as part of the MAC
+OLD_AP_DRAW = "mac must be 16 hex digits"
+# ... and to POST /api/tags/{mac}/led before 1.0.1, for the same reason
+OLD_AP_LED = OLD_AP_DRAW
+# The AP answers 503 while its Bluetooth is starting or its LED queue is full: tried once more
+LED_RETRY_S = 1.0
 
 
 TARGET = {
@@ -96,6 +114,25 @@ SEND_IMAGE_SCHEMA = vol.Schema(
         **TARGET,
         vol.Required(ATTR_PATH): cv.string,
         vol.Optional(ATTR_DITHER, default=False): cv.boolean,
+    }
+)
+
+DRAW_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        # One layout as in an openESL layout file: {"fields": [...], "elements": [...]}
+        vol.Required(ATTR_LAYOUT): vol.All(dict, vol.Length(min=1)),
+        vol.Optional(ATTR_ICONS): dict,
+        vol.Optional(ATTR_FIELDS): FIELDS,
+    }
+)
+
+LED_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        vol.Optional(ATTR_COLOR): vol.In(LED_COLORS),
+        vol.Optional(ATTR_INTERVAL_MS): vol.All(vol.Coerce(int), vol.Range(*LED_INTERVAL_MS)),
+        vol.Optional(ATTR_DURATION_S): vol.All(vol.Coerce(int), vol.Range(*LED_DURATION_S)),
     }
 )
 
@@ -304,6 +341,70 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 await coordinator.async_request_refresh()
         return {"tags": results}
 
+    async def draw(call: ServiceCall) -> ServiceResponse:
+        body: dict[str, Any] = {"layout": call.data[ATTR_LAYOUT]}
+        for key in (ATTR_ICONS, ATTR_FIELDS):
+            if key in call.data:
+                body[key] = call.data[key]
+
+        if (tokens := _json_tokens(body)) > DRAW_MAX_TOKENS:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="draw_too_big",
+                translation_placeholders={"tokens": str(tokens), "max": str(DRAW_MAX_TOKENS)},
+            )
+
+        results: list[dict[str, Any]] = []
+        for entry_id, macs in _resolve(hass, call).items():
+            entry: OpenEslConfigEntry = hass.config_entries.async_get_known_entry(entry_id)
+            coordinator = entry.runtime_data
+            try:
+                for mac in macs:
+                    results.append(await coordinator.api.draw(mac, body))
+            except OpenEslApiError as err:
+                if err.status == 400 and OLD_AP_DRAW in err.message:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="draw_unsupported_partly" if results else "draw_unsupported",
+                        translation_placeholders={"ap": entry.title, "done": str(len(results))},
+                    ) from err
+                raise _error(err, len(results)) from err
+            except OpenEslError as err:
+                raise _error(err, len(results)) from err
+            finally:
+                await coordinator.async_request_refresh()
+        return {"tags": results}
+
+    async def led(call: ServiceCall) -> ServiceResponse:
+        # A key left out is the AP's own default (white, every 500 ms for 10 s)
+        body = {
+            k: call.data[k] for k in (ATTR_COLOR, ATTR_INTERVAL_MS, ATTR_DURATION_S) if k in call.data
+        }
+        results: list[dict[str, Any]] = []
+        for entry_id, macs in _resolve(hass, call).items():
+            entry: OpenEslConfigEntry = hass.config_entries.async_get_known_entry(entry_id)
+            api = entry.runtime_data.api
+            try:
+                for mac in macs:
+                    try:
+                        results.append(await api.flash_led(mac, body))
+                    except OpenEslApiError as err:
+                        if err.status != 503:
+                            raise
+                        await asyncio.sleep(LED_RETRY_S)
+                        results.append(await api.flash_led(mac, body))
+            except OpenEslApiError as err:
+                if err.status == 400 and OLD_AP_LED in err.message:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="led_unsupported_partly" if results else "led_unsupported",
+                        translation_placeholders={"ap": entry.title, "done": str(len(results))},
+                    ) from err
+                raise _error(err, len(results)) from err
+            except OpenEslError as err:
+                raise _error(err, len(results)) from err
+        return {"tags": results}
+
     async def refresh(call: ServiceCall) -> None:
         chosen = call.data.get(ATTR_CONFIG_ENTRY_ID)
         for entry in _entries(hass):
@@ -319,5 +420,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         send_image,
         SEND_IMAGE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_DRAW, draw, DRAW_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_LED, led, LED_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh, REFRESH_SCHEMA)

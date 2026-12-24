@@ -10,6 +10,9 @@
       "channel": { "default": "mdi:radio-tower" },
       "scheduled": { "default": "mdi:calendar-clock" }
     },
+    "image": {
+      "screen": { "default": "mdi:tag-text-outline" }
+    },
     "binary_sensor": {
       "pending": { "default": "mdi:timer-sand" }
     }
@@ -17,6 +20,7 @@
   "services": {
     "send": { "service": "mdi:tag-text-outline" },
     "send_image": { "service": "mdi:image-outline" },
+    "led": { "service": "mdi:led-on" },
     "refresh": { "service": "mdi:refresh" }
   }
 }

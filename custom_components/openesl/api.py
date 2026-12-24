@@ -19,6 +19,10 @@ LIST_TIMEOUT = aiohttp.ClientTimeout(total=60)
 IMAGE_TIMEOUT = aiohttp.ClientTimeout(total=60)
 
 
+# set_remote(webhook=...) left out
+UNCHANGED: Any = object()
+
+
 class OpenEslError(Exception):
     """The AP could not be reached or refused the request."""
 
@@ -119,10 +123,19 @@ class OpenEslApi:
         """GET /api/tags/{mac}: the AP's detailed current tag record."""
         return await self._request("GET", f"/api/tags/{mac}")
 
+    async def get_tag_image(self, mac: str) -> dict[str, Any]:
+        """GET /api/tags/{mac}/image: the tag's screen as the AP draws it, bit planes in base64."""
+        return await self._request("GET", f"/api/tags/{mac}/image")
+
     async def set_tags(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """PUT /api/tags with at most 50 rows; all or nothing on the AP."""
         reply = await self._request("PUT", "/api/tags", json={"tags": rows})
         return reply["tags"]
+
+    async def draw(self, mac: str, body: dict[str, Any]) -> dict[str, Any]:
+        """PUT /api/tags/{mac}/draw (AP 0.11.0 and later): a one-off design, drawn once by the
+        AP and kept as the tag's picture. body: {"layout": {...}, "icons": {...}, "fields": ...}"""
+        return await self._request("PUT", f"/api/tags/{mac}/draw", json=body, timeout=IMAGE_TIMEOUT)
 
     async def set_image(self, mac: str, png: bytes, dither: bool = False) -> dict[str, Any]:
         """PUT /api/tags/{mac}/image with a PNG of the tag's screen size."""
@@ -134,3 +147,28 @@ class OpenEslApi:
             params=params,
             timeout=IMAGE_TIMEOUT,
         )
+
+    async def get_remote(self) -> dict[str, Any] | None:
+        """GET /api/remote (AP firmware 0.11.0 or newer): the SoluM remote's settings and last
+        presses. None when the AP cannot hear a remote (404: an older AP, or an S3)."""
+        try:
+            return await self._request("GET", "/api/remote")
+        except OpenEslApiError as err:
+            if err.status == 404:
+                return None
+            raise
+
+    async def set_remote(self, *, listen: bool | None = None, webhook: Any = UNCHANGED) -> dict[str, Any]:
+        """PUT /api/remote: listen on channel 11, and where the AP posts each press
+        (webhook None or "" posts nowhere; left out: unchanged)."""
+        body: dict[str, Any] = {}
+        if listen is not None:
+            body["listen"] = listen
+        if webhook is not UNCHANGED:
+            body["webhook"] = webhook
+        return await self._request("PUT", "/api/remote", json=body)
+
+    async def flash_led(self, mac: str, body: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/tags/{mac}/led (AP firmware 1.0.1 and later): flash a Bluetooth tag's LED.
+        body: {"color": ..., "interval_ms": ..., "duration_s": ...}, every key optional."""
+        return await self._request("POST", f"/api/tags/{mac}/led", json=body)

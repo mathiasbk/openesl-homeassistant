@@ -16,6 +16,7 @@ It sends to the tag with the simulator's MAC unless OPENESL_LIVE_MAC names anoth
 """
 
 import asyncio
+import glob
 import os
 import socket
 import subprocess
@@ -28,6 +29,7 @@ import zlib
 import pytest
 import pytest_socket
 
+from homeassistant.components.image import DOMAIN as IMAGE_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -138,8 +140,11 @@ async def test_live(hass: HomeAssistant, tmp_path, ap_url) -> None:
 
     # Fields by name (openESL #182, AP firmware after 0.9.2); an older checkout's AP gives the
     # integration's own error instead of the AP's 422
-    with open(os.path.join(ROOT, "ap", "components", "esl_core", "esl_api.c")) as f:
-        by_name = "object of strings by field name" in f.read()
+    # (esl_api.c, split into esl_api_*.c by openESL #318)
+    by_name = False
+    for path in glob.glob(os.path.join(ROOT, "ap", "components", "esl_core", "esl_api*.c")):
+        with open(path) as f:
+            by_name = by_name or "object of strings by field name" in f.read()
     data = {"mac": SIM_MAC, "layout": "text", "fields": {"line1": "By name", "line3": 7}}
     if by_name:
         reply = await hass.services.async_call(DOMAIN, "send", data, blocking=True, return_response=True)
@@ -153,6 +158,12 @@ async def test_live(hass: HomeAssistant, tmp_path, ap_url) -> None:
             await hass.services.async_call(DOMAIN, "send", data, blocking=True)
 
     model = entry.runtime_data.data.tags[SIM_MAC]["model"]
+    # The Screen entity: the AP's drawing of that content, as a PNG of the tag's size
+    screen = hass.data[IMAGE_DOMAIN].get_entity(f"image.{name}_screen")
+    shot = await screen.async_image()
+    assert shot[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", shot[16:24]) == {"2.9": (296, 128), "1.54": (200, 200)}[model]
+
     size = {"2.9": (296, 128), "1.54": (200, 200)}[model]
     picture = tmp_path / "tag.png"
     picture.write_bytes(png(*size))
@@ -162,5 +173,34 @@ async def test_live(hass: HomeAssistant, tmp_path, ap_url) -> None:
     )
     assert reply["tags"][0]["changed"] is True
     await _wait_shown(hass, f"binary_sensor.{name}_update_pending")
+
+    # openesl.draw (openESL #375, AP firmware 0.11.0): a one-off design. The same design again
+    # is the same picture, which the AP does not send again. An older checkout's AP gives the
+    # integration's own error.
+    design = {
+        "fields": ["room"],
+        "elements": [
+            {"type": "rect", "x": 0, "y": 0, "w": 200, "h": 30, "color": "black"},
+            {"type": "text", "field": "room", "x": 4, "y": 0, "w": 192, "h": 30, "fonts": ["medium"],
+             "valign": "middle", "color": "white"},
+            {"type": "ellipse", "x": 8, "y": 40, "w": 60, "h": 60, "border": 3},
+        ],
+    }
+    data = {"mac": SIM_MAC, "layout": design, "fields": {"room": "Live test"}}
+    if os.path.exists(os.path.join(ROOT, "ap", "components", "esl_core", "esl_api_draw.c")):
+        before = await screen.async_image()
+        reply = await hass.services.async_call(DOMAIN, "draw", data, blocking=True, return_response=True)
+        assert reply["tags"][0]["changed"] is True, reply
+        await _wait_shown(hass, f"binary_sensor.{name}_update_pending")
+        again = await hass.services.async_call(DOMAIN, "draw", data, blocking=True, return_response=True)
+        assert again["tags"][0]["changed"] is False, again
+        # the Screen entity now shows the design, not the picture sent before it
+        after = await screen.async_image()
+        assert after[:8] == b"\x89PNG\r\n\x1a\n"
+        assert after != before
+    else:
+        with pytest.raises(HomeAssistantError) as err:
+            await hass.services.async_call(DOMAIN, "draw", data, blocking=True)
+        assert err.value.translation_key == "draw_unsupported"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
