@@ -30,8 +30,17 @@ ATTR_AT = "at"
 ATTR_PATH = "path"
 ATTR_DITHER = "dither"
 ATTR_ICONS = "icons"
+ATTR_COLOR = "color"
+ATTR_INTERVAL_MS = "interval_ms"
+ATTR_DURATION_S = "duration_s"
 
 SERVICE_SEND = "send"
 SERVICE_SEND_IMAGE = "send_image"
 SERVICE_DRAW = "draw"
 SERVICE_REFRESH = "refresh"
+SERVICE_LED = "led"
+
+# POST /api/tags/{mac}/led (openESL AP firmware 1.0.1): the colours and limits the AP takes
+LED_COLORS = ["white", "red", "green", "blue", "yellow", "cyan", "magenta"]
+LED_INTERVAL_MS = (100, 10000)
+LED_DURATION_S = (1, 600)

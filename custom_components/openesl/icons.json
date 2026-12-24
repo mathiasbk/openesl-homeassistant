@@ -20,6 +20,7 @@
   "services": {
     "send": { "service": "mdi:tag-text-outline" },
     "send_image": { "service": "mdi:image-outline" },
+    "led": { "service": "mdi:led-on" },
     "refresh": { "service": "mdi:refresh" }
   }
 }

@@ -234,6 +234,36 @@
         }
       }
     },
+    "led": {
+      "name": "Blink LED",
+      "description": "Blinker status-LED-en på Bluetooth-tagger (Gicisky), for å finne en tagg i hylla eller varsle om noe. Taggen beholder bildet. Bare Bluetooth-tagger har en LED AP-en kan blinke. Krever openESL AP-fastvare 1.0.1 eller nyere.",
+      "fields": {
+        "device_id": {
+          "name": "Tagger",
+          "description": "Taggene som skal blinke."
+        },
+        "mac": {
+          "name": "MAC",
+          "description": "Tagger etter 16-sifret MAC i stedet."
+        },
+        "color": {
+          "name": "Farge",
+          "description": "Fargen på LED-en. Standard: hvit (ser lyseblå ut på noen tagger)."
+        },
+        "interval_ms": {
+          "name": "Intervall",
+          "description": "Hvor ofte den blinker, i millisekunder. Standard: 500."
+        },
+        "duration_s": {
+          "name": "Varighet",
+          "description": "Hvor lenge den blinker, i sekunder. Standard: 10."
+        },
+        "config_entry_id": {
+          "name": "Aksesspunkt",
+          "description": "Med flere AP-er: den en MAC den ikke viser ennå skal til."
+        }
+      }
+    },
     "refresh": {
       "name": "Oppdater",
       "description": "Leser taggene fra AP-en nå i stedet for neste minutt.",
@@ -293,6 +323,12 @@
     },
     "failed_partly": {
       "message": "Det feilet ({error}). De første {done} taggene fikk innholdet før det."
+    },
+    "led_unsupported": {
+      "message": "Aksesspunktet {ap} kan ikke blinke LED-en på en tagg: det krever openESL AP-fastvare 1.0.1 eller nyere."
+    },
+    "led_unsupported_partly": {
+      "message": "Aksesspunktet {ap} kan ikke blinke LED-en på en tagg: det krever openESL AP-fastvare 1.0.1 eller nyere. De første {done} taggene fikk det før det."
     }
   },
   "options": {
@@ -323,6 +359,19 @@
       "w_pressed": "W trykket",
       "left_pressed": "Venstre trykket",
       "right_pressed": "Høyre trykket"
+    }
+  },
+  "selector": {
+    "led_color": {
+      "options": {
+        "white": "Hvit",
+        "red": "Rød",
+        "green": "Grønn",
+        "blue": "Blå",
+        "yellow": "Gul",
+        "cyan": "Cyan",
+        "magenta": "Magenta"
+      }
     }
   }
 }

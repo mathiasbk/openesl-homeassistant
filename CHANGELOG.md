@@ -2,6 +2,10 @@
 
 Each version has its own section. When `version` in `custom_components/openesl/manifest.json` changes on `main`, the release workflow tags `v<version>` and makes the GitHub release with that section as its text, so HACS offers it. A section always says how to upgrade.
 
+## Unreleased
+
+- **Flash LED:** the new action `openesl.led` flashes the status LED of a Bluetooth (Gicisky) tag in a colour you pick, to find it on a shelf or to signal something from an automation. The tag keeps its picture. Needs openESL AP firmware 1.0.1 or newer (openESL #495); an older AP gets a message that names the firmware needed.
+
 ## 0.6.0
 
 - **SoluM remote as a button:** a SoluM ESL remote (SLT-RC004, buttons W, left and right) becomes a device **SoluM remote** under its AP, with a **Button** event entity, a **Listen on channel 11** switch and the device triggers "W pressed", "Left pressed" and "Right pressed". Each press also fires the event `openesl_remote_button`. The integration registers a webhook and gives the AP its address, so a press arrives within a fraction of a second, with nothing polling. Needs an AP whose own radio is a C6 or C5, with openESL firmware after 0.11.0 (`/api/remote`); other APs get no remote device.

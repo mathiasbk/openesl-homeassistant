@@ -167,3 +167,8 @@ class OpenEslApi:
         if webhook is not UNCHANGED:
             body["webhook"] = webhook
         return await self._request("PUT", "/api/remote", json=body)
+
+    async def flash_led(self, mac: str, body: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/tags/{mac}/led (AP firmware 1.0.1 and later): flash a Bluetooth tag's LED.
+        body: {"color": ..., "interval_ms": ..., "duration_s": ...}, every key optional."""
+        return await self._request("POST", f"/api/tags/{mac}/led", json=body)
