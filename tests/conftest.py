@@ -72,7 +72,7 @@ HEALTH = {
     "low_battery": 0,
     "content_error": 0,
 }
-# GET /api/remote of a C6 AP that can hear a SoluM remote (AP firmware after 0.11.0)
+# GET /api/remote of a C6 AP that can hear a SoluM remote (AP firmware 0.11.0 or newer)
 REMOTE = {"channel": 11, "listen": False, "can_listen": True, "hearing": False, "webhook": None,
           "webhook_status": None, "boot": 2817364121, "frames": 0, "presses": []}
 WIFI = {"mode": "sta", "ssid": "Hjemme", "connected": True, "ip": "192.168.0.170", "rssi": -58,

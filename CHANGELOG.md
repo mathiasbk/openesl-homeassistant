@@ -2,13 +2,24 @@
 
 Each version has its own section. When `version` in `custom_components/openesl/manifest.json` changes on `main`, the release workflow tags `v<version>` and makes the GitHub release with that section as its text, so HACS offers it. A section always says how to upgrade.
 
-## Unreleased
+## 0.7.0
 
 - **Flash LED:** the new action `openesl.led` flashes the status LED of a Bluetooth (Gicisky) tag in a colour you pick, to find it on a shelf or to signal something from an automation. The tag keeps its picture. Needs openESL AP firmware 1.0.1 or newer (openESL #495); an older AP gets a message that names the firmware needed.
 
+0.5.0 and 0.6.0 were never released on their own, so 0.7.0 is the first release with them (CHANGELOG.md has their own sections):
+
+- **SoluM remote as a button** (0.6.0): a SoluM ESL remote becomes a device with a **Button** event entity and device triggers. Needs an AP whose own radio is a C6 or C5, with openESL firmware 0.11.0 or newer.
+- **Draw** (0.5.0): the action `openesl.draw` puts a one-off design on tags. Needs openESL AP firmware 0.11.0 or newer.
+- **Screen** (0.5.0): an image entity per tag that shows what the tag shows.
+- **Download diagnostics** (0.5.0), **two APs** show the AP that heard a tag last (0.5.0), and an **install button** for HACS (0.5.0).
+
+### Upgrading
+
+Update in HACS and restart Home Assistant; nothing to set up, and existing automations keep working. The tag image entities and, with a C6 or C5 AP, the remote device appear by themselves. The new actions need a newer AP: `openesl.draw` 0.11.0 or newer and `openesl.led` 1.0.1 or newer; an older AP gets a message that names the firmware needed. The SoluM remote needs AP firmware 0.11.0 or newer; an older AP simply gets no remote device. Order: either first, but update the AP before using an action that needs it.
+
 ## 0.6.0
 
-- **SoluM remote as a button:** a SoluM ESL remote (SLT-RC004, buttons W, left and right) becomes a device **SoluM remote** under its AP, with a **Button** event entity, a **Listen on channel 11** switch and the device triggers "W pressed", "Left pressed" and "Right pressed". Each press also fires the event `openesl_remote_button`. The integration registers a webhook and gives the AP its address, so a press arrives within a fraction of a second, with nothing polling. Needs an AP whose own radio is a C6 or C5, with openESL firmware after 0.11.0 (`/api/remote`); other APs get no remote device.
+- **SoluM remote as a button:** a SoluM ESL remote (SLT-RC004, buttons W, left and right) becomes a device **SoluM remote** under its AP, with a **Button** event entity, a **Listen on channel 11** switch and the device triggers "W pressed", "Left pressed" and "Right pressed". Each press also fires the event `openesl_remote_button`. The integration registers a webhook and gives the AP its address, so a press arrives within a fraction of a second, with nothing polling. Needs an AP whose own radio is a C6 or C5, with openESL firmware 0.11.0 or newer (`/api/remote`); other APs get no remote device.
 
 ### Upgrading
 

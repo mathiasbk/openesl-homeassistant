@@ -51,7 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenEslConfigEntry) -> b
     # A new update interval in the options
     entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    # The SoluM remote's presses come through a webhook (AP firmware after 0.11.0)
+    # The SoluM remote's presses come through a webhook (AP firmware 0.11.0 or newer)
     await async_setup_remote(hass, entry)
     if coordinator.data.remote is None:
         # The AP gets firmware with /api/remote while Home Assistant runs (an OTA update):
